@@ -1,13 +1,16 @@
-# Пять проверок для разработчика 1С
+# Шесть проверок для разработчика 1С
+
 Примеры для учебных данных. Фрагменты BSL вставляйте в тело тестовой процедуры на сервере 1С 8.3 с поддержкой JSON. SQL запускайте в отдельной учебной базе. Для PowerShell нужен Git.
 
 **[Сравнить две выгрузки 1С в браузере](https://nopikreport.com/zapros-povtory.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts#compare)** · [Запустить сверку локально](#tsv)
 
 ## Шпаргалка
+
 | Симптом | Первая проверка | Пример |
 |---|---|---|
 | Одинаковая сумма скрыла потерянный повтор в запросе 1С | Сравнить кратность строк | [counts.sql](counts.sql) |
 | Долг и аванс в 1С. Где заканчивается арифметика и начинается сверка | Отобрать один договор | [advance.bsl](advance.bsl) |
+| При обмене с маркетплейсом четыре строки ушло и четыре вернулось, но потерян артикул | Сопоставить строковые ключи и повторы | [check_offers.py](offers/) |
 | Как 00042 превратилось в 42 по дороге в 1С | Проверить тип поля | [json-code.bsl](json-code.bsl) |
 | Как читать Seq Scan в плане PostgreSQL для 1С | Сопоставить rows и actual rows | [plan.sql](plan.sql) |
 | Module.bsl изменён после git add. Что увидит коллега | Сравнить индекс и рабочую папку | [staged.ps1](staged.ps1) |
@@ -42,7 +45,7 @@ python counts.py before.tsv after.tsv
 
 **Ещё один пример.** [Откройте сверку заказов в НОПиК](https://nopikreport.com/zapros-povtory.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts#compare). В каждой таблице четыре строки и 400 ₽. Сначала найдите повтор глазами, затем нажмите «Сравнить строки». Для проверки своих данных в браузере используйте обезличенные примеры.
 
-Материалы Trifecta · [Разбор запроса](https://infolimp.ru/articles/kit-01-01-adaptivnyj-transformator.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts) · [Карточка инструмента для 1С](https://nopikreport.store/downloads/1c/01-01-adaptivnyj-transformator.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts)
+Материалы Trifecta · [Разбор запроса](https://infolimp.ru/articles/kit-01-01-adaptivnyj-transformator.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts) · [Карточка инструмента для 1С](https://nopikreport.store/tools/transformator-zaprosov-1c/?utm_source=github&utm_medium=referral&utm_campaign=1c_counts)
 
 ## Долг и аванс в 1С. Где заканчивается арифметика и начинается сверка
 
@@ -52,7 +55,19 @@ python counts.py before.tsv after.tsv
 
 Первое сообщение покажет 7 000, второе 11 000. Сверьте первые 7 000 с документами расчётов. Если отбор по договору убирает аванс, повторите проверку отдельно по второму договору. Код не формирует проводок и не определяет право на зачёт.
 
-[Подробный разбор](https://infolimp.ru/articles/kit-13-vzaimozachet-dolg-avans.html) · [Вопрос и ответ](https://nopikreport.com/dolg-avans.html) · [Инструмент для 1С](https://nopikreport.store/downloads/1c/13-vzaimozachet-dolg-avans.html)
+[Подробный разбор](https://infolimp.ru/articles/kit-13-vzaimozachet-dolg-avans.html) · [Вопрос и ответ](https://nopikreport.com/dolg-avans.html) · [Инструмент для 1С](https://nopikreport.store/tools/zachet-avansov-bp-3-0/)
+
+## Почему четыре предложения в обоих файлах не гарантируют совпадение
+
+[Сравните два массива JSON](offers/). В первом четыре разных кода. Во втором массиве один из кодов повторяется. Другой поменялся с «00042» на «42». При проверке полного списка видно, какие предложения пропали и в каких строках искать повтор.
+
+```sh
+python offers/check_offers.py offers/before.json offers/after.json --after-key offerId
+```
+
+Ожидаемый результат — четыре сообщения и код возврата 1. Для контроля передайте дважды `offers/before.json` без дополнительных ключей. В таком случае код возврата будет 0. Нужен Python 3.9 или новее. Скрипт работает локально. [Правила для ассистента 1С](offers/RULES-1C.md) помогают сформулировать следующую проверку без передачи реальных выгрузок. У папки offers есть отдельная [лицензия MIT](offers/LICENSE).
+
+[Разбор по шагам](https://infolimp.ru/articles/obmen-json-1c.html?utm_source=github&utm_medium=referral&utm_campaign=1c_offers) · [HTTP 400 при обмене с Яндекс Маркетом](https://nopikreport.com/cases/oshibka-400-api-yandex-market-1c/?utm_source=github&utm_medium=referral&utm_campaign=1c_offers) · [Инструкция к обработке JSON](https://nopikreport.store/tools/obmen-json-1c/?utm_source=github&utm_medium=referral&utm_campaign=1c_offers)
 
 ## Как 00042 превратилось в 42 по дороге в 1С
 
@@ -60,7 +75,7 @@ python counts.py before.tsv after.tsv
 
 В первой строке останется строковый код 00042, во второй будет число 42. Если входной файл уже содержит число, вернитесь к выгрузке. Если строка дошла целиком, проверьте тип реквизита и присваивание при загрузке. По самому числу нельзя узнать исходную длину кода.
 
-[Подробный разбор](https://infolimp.ru/articles/obmen-json-1c.html) · [Вопрос и ответ](https://nopikreport.com/obmen-json.html) · [Инструмент для 1С](https://nopikreport.store/downloads/1c/18-obmen-json.html)
+[Подробный разбор](https://infolimp.ru/articles/obmen-json-1c.html) · [Вопрос и ответ](https://nopikreport.com/obmen-json.html) · [Инструмент для 1С](https://nopikreport.store/tools/obmen-json-1c/)
 
 ## Как читать Seq Scan в плане PostgreSQL для 1С
 
@@ -70,7 +85,7 @@ python counts.py before.tsv after.tsv
 
 EXPLAIN ANALYZE выполняет запрос. Для разбора рабочей проблемы используйте уже сохранённый обезличенный план. Если меняете текст запроса в 1С, проверьте, сохранились ли повторяющиеся строки.
 
-[Подробный разбор](https://infolimp.ru/articles/kit-01-plan-zaprosa.html) · [Вопрос и ответ](https://nopikreport.com/zapros-povtory.html) · [Инструмент для 1С](https://nopikreport.store/downloads/1c/01-plan-zaprosa.html)
+[Подробный разбор](https://infolimp.ru/articles/kit-01-plan-zaprosa.html) · [Вопрос и ответ](https://nopikreport.com/zapros-povtory.html) · [Инструмент для 1С](https://nopikreport.store/tools/plan-zaprosa-postgresql/)
 
 ## Module.bsl изменён после git add. Что увидит коллега
 
@@ -78,7 +93,7 @@ EXPLAIN ANALYZE выполняет запрос. Для разбора рабо�
 
 Если путь есть в обоих разделах, подготовленная версия отличается от рабочей. Откройте git diff -- путь и решите, нужна ли последняя правка в коммите. Для обычного коммита без указания путей Git возьмёт версию из индекса.
 
-[Подробный разбор](https://infolimp.ru/articles/git-1c-index-posle-add.html) · [Демо Git](https://nopikreport.com/git-1c-demo.html) · [Инструмент для 1С](https://nopikreport.store/downloads/1c/auditor-git-02.html)
+[Подробный разбор](https://infolimp.ru/articles/git-1c-index-posle-add.html) · [Демо Git](https://nopikreport.com/git-1c-demo.html) · [Инструмент для 1С](https://nopikreport.store/tools/auditor-1c-git/)
 
 Пример запуска проверки Git
 
