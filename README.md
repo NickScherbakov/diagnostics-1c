@@ -2,7 +2,7 @@
 
 Примеры для учебных данных. Фрагменты BSL вставляйте в тело тестовой процедуры на сервере 1С 8.3 с поддержкой JSON. SQL запускайте в отдельной учебной базе. Для PowerShell нужен Git.
 
-**[Сравнить две выгрузки 1С в браузере](https://nopikreport.com/zapros-povtory.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts#compare)** · [Запустить сверку локально](#tsv)
+**[Сравнить две выгрузки 1С в браузере](https://nopikreport.com/zapros-povtory.html?utm_source=github&utm_medium=referral&utm_campaign=1c_counts#compare)** · [Запустить сверку локально](#tsv) · [Что попадёт в коммит 1С](#git-index)
 
 ## Шпаргалка
 
@@ -16,7 +16,7 @@
 | При обмене с маркетплейсом четыре строки ушло и четыре вернулось, но потерян артикул | Сопоставить строковые ключи и повторы | [check_offers.py](offers/) |
 | Как 00042 превратилось в 42 по дороге в 1С | Проверить тип поля | [json-code.bsl](json-code.bsl) · [Сравнить типы JSON](json-types/) · [Навык для Codex](json-types/SKILL.md) |
 | Как читать Seq Scan в плане PostgreSQL для 1С | Сопоставить rows и actual rows | [plan.sql](plan.sql) |
-| Module.bsl изменён после git add. Что увидит коллега | Сравнить индекс и рабочую папку | [staged.ps1](staged.ps1) |
+| Module.bsl изменён после git add. Что увидит коллега | Сравнить индекс и рабочую папку | [Повторить опыт в PowerShell](#git-index) |
 | В технологическом журнале 1С есть долгие запросы, хотя P95 ниже порога | Сравнить микросекунды до округления | [Посмотреть расчёт](techlog/p95.ipynb) · [Открыть в Colab](https://colab.research.google.com/github/NickScherbakov/diagnostics-1c/blob/main/techlog/p95.ipynb) |
 
 ## Почему P95 ниже порога, если в журнале 1С есть долгие запросы
@@ -145,14 +145,56 @@ EXPLAIN ANALYZE выполняет запрос. Для разбора рабо�
 
 [Подробный разбор](https://infolimp.ru/articles/kit-01-plan-zaprosa.html) · [Вопрос и ответ](https://nopikreport.com/zapros-povtory.html) · [Инструмент для 1С](https://nopikreport.store/tools/plan-zaprosa-postgresql/)
 
-## Module.bsl изменён после git add. Что увидит коллега
+<a id="git-index"></a>
 
-Запустите PowerShell в корне репозитория выгрузки 1С. Передайте скрипту относительный путь к модулю. Он проверит наличие файла в индексе Git и покажет названия изменённых файлов без содержимого кода.
+## Какая версия Module.bsl попадёт в коммит после git add
 
-Если путь есть в обоих разделах, подготовленная версия отличается от рабочей. Откройте git diff -- путь и решите, нужна ли последняя правка в коммите. Для обычного коммита без указания путей Git возьмёт версию из индекса.
+Вы добавили новый модуль в индекс, затем изменили строку и сохранили файл. Команда `git status --short` показывает **AM**. При обычном `git commit` без путей и без `-a` в коммит попадёт первая версия. Вторая пока есть только на диске.
 
-[Подробный разбор](https://infolimp.ru/articles/git-1c-index-posle-add.html) · [Демо Git](https://nopikreport.com/git-1c-demo.html) · [Инструмент для 1С](https://nopikreport.store/tools/auditor-1c-git/)
+### Проверьте за минуту в PowerShell
 
-Пример запуска проверки Git
+Нужен только Git. Пример создаёт учебный репозиторий во временной папке и в конце печатает её путь. Рабочая база 1С не нужна.
 
-    .\staged.ps1 -Module CommonModules/Example/Ext/Module.bsl
+```powershell
+$lab = Join-Path ([IO.Path]::GetTempPath()) ('1c-index-' + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $lab -ErrorAction Stop
+git -C $lab init --quiet
+if ($LASTEXITCODE) { throw 'git init' }
+$file = 'CommonModules/Example/Ext/Module.bsl'
+$path = Join-Path $lab $file
+$null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
+[IO.File]::WriteAllText($path, '// version 1')
+git -C $lab add -- $file
+if ($LASTEXITCODE) { throw 'git add' }
+[IO.File]::WriteAllText($path, '// version 2')
+git -C $lab status --short -- $file
+git -C $lab show ":$file" | Write-Output
+Get-Content -LiteralPath $path -Encoding UTF8
+$lab
+```
+
+До пути к папке вы увидите три строки.
+
+```text
+AM CommonModules/Example/Ext/Module.bsl
+// version 1
+// version 2
+```
+
+Вторая строка взята из индекса Git, третья прочитана с диска. Посмотрите разницу командой `git -C $lab diff -- $file`. Если нужна вторая версия, выполните `git -C $lab add -- $file` ещё раз и повторите проверку. Вторая колонка статуса станет пустой.
+
+| Что видно | Что проверить дальше |
+|---|---|
+| `AM` или `MM` | Файл менялся после подготовки. Сравните версии перед коммитом. |
+| `??` | Файл есть на диске, но Git его пока не отслеживает. |
+| Строки нет | Файл может быть без изменений, проигнорирован или вообще отсутствовать. Проверьте, ожидается ли он в выгрузке. |
+
+Для своей выгрузки запустите [staged.ps1](staged.ps1) из её корня, указав путь к скрипту и относительный путь к модулю. Например, `C:\tools\staged.ps1 -Module CommonModules/Example/Ext/Module.bsl`. Скрипт показывает имена файлов и статусы в разделах Staged и Unstaged. Текст модуля не выводится.
+
+**Бесплатно** · [Почему у существующего модуля статус MM](https://infolimp.ru/articles/git-1c-index-posle-add.html?utm_source=github&utm_medium=referral&utm_campaign=1c_git_index#staged-version) · [Разобрать строку статуса в браузере](https://nopikreport.store/tools/auditor-1c-git/?utm_source=github&utm_medium=referral&utm_campaign=1c_git_index#review)
+
+### Если модуля нет даже на диске
+
+Git не знает, что запись об исходнике общего модуля в `ConfigDumpInfo.xml` требует ещё и `Module.bsl`. Для начала [посмотрите пример с четырьмя файлами и модулем «Заказы»](https://nopikreport.com/git-1c-demo.html?utm_source=github&utm_medium=referral&utm_campaign=1c_git_index#exercise). В этом бесплатном примере файл есть на диске, но в индекс попали только три XML. А если новый исходник потеряли ещё до первого `git add`, подсказки `??` уже не будет.
+
+[Аудитор 1С — Git 0.2, образец отчёта с четырьмя ошибками](https://nopikreport.store/tools/auditor-1c-git/?utm_source=github&utm_medium=referral&utm_campaign=1c_git_index#sample) · **2 990 ₽ за комплект**. Лабораторная сборка для локальной проверки иерархической XML-выгрузки, нужны Python 3.9+ и Git. Если в `ConfigDumpInfo.xml` есть запись об исходнике общего модуля, аудитор проверяет его наличие. В нашем опыте он обнаружил пропуск файла, а при `AM` с двумя версиями модуля выдал ноль замечаний. Для сравнения версий достаточно Git. Синтаксис BSL и работу конфигурации проверяйте отдельно.
