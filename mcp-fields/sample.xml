@@ -1,0 +1,18 @@
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses">
+  <Document>
+    <Properties><Name>Перемещение</Name></Properties>
+    <ChildObjects>
+      <Attribute>
+        <Properties><Name>СкладПолучатель</Name></Properties>
+      </Attribute>
+      <TabularSection>
+        <Properties><Name>Товары</Name></Properties>
+        <ChildObjects>
+          <Attribute>
+            <Properties><Name>Склад</Name></Properties>
+          </Attribute>
+        </ChildObjects>
+      </TabularSection>
+    </ChildObjects>
+  </Document>
+</MetaDataObject>
